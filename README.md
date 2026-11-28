@@ -86,6 +86,18 @@ distribution-specific.
 ```bash
 python3 -m venv .venv && source .venv/bin/activate   # or your own env
 pip install -r requirements.txt
+python -m macrowire init   # asks for the three required values, writes .env
+```
+
+`init` asks one question per value, says why each is needed, validates the
+answer, and writes `.env`. It **will not touch an existing `.env`** — there
+is no `--force` and no merge mode — and it exits immediately if stdin is
+not a terminal, so it can never hang a scheduled job. It makes no network
+request of any kind.
+
+To write the file by hand instead:
+
+```bash
 cp .env.example .env      # then edit: set MACROWIRE_CONTACT,
                           # MACROWIRE_PROJECT_URL and SEC_CONTACT
 ```
@@ -105,6 +117,7 @@ API key or a half-formed User-Agent should never reach a live server.
 ## Usage
 
 ```bash
+python -m macrowire init      # first run only: walks through writing .env
 python -m macrowire fetch     # one poll cycle, prints what was stored
 python -m macrowire status    # per-source health
 python -m macrowire fetch --source rba_media_releases   # one source only
@@ -1843,6 +1856,7 @@ SEC_CONTACT is not set, and sources.yaml needs it.
   anything else is answered with HTTP 403. Note the space: a bare email
   is not enough.
     SEC_CONTACT=Jane Doe jane@example.com
+  Run python -m macrowire init to be walked through it.
   Set it in /path/to/.env (copy .env.example to start).
 ```
 

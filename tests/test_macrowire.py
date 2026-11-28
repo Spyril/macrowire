@@ -81,6 +81,7 @@ against a file that was already correct.
 
 import contextlib
 import dataclasses
+import io
 import json
 import os
 import re
@@ -7314,6 +7315,106 @@ class AnnouncementCoverageTests(TempDB):
                                          f"{locale}:{key} names a market")
 
 
+class SimplifiedLocaleTests(unittest.TestCase):
+    """The mirror of HongKongLocaleTests, which did not exist.
+
+    The suite guarded zh-HK against Simplified characters and guarded
+    nothing in the other direction, so a Traditional string in zh-CN would
+    have been caught only by a person reading it. One nearly was: a review
+    of the `init` strings quoted the zh-HK wording under the zh-CN heading,
+    and the catalogue turned out to be right and the prose wrong. It could
+    as easily have been the other way, and nothing here would have said so.
+
+    HOW THE LIST BELOW WAS DERIVED, AND WHY NOT FROM MEMORY
+    ----------------------------------------------------------------------
+    Unihan's kSimplifiedVariant is the authority, but pulling it in would
+    add a dependency for one test. So the list is the image of the
+    already-reviewed SIMPLIFIED list under the corpus's own pairing:
+
+      1. Align zh-CN and zh-HK for every shared key where the two strings
+         are the same length - 415 of 440. The rest differ in wording and
+         say nothing about characters.
+      2. Take positional differences as (simplified, traditional) pairs.
+      3. Keep a pair only where the zh-CN character is already in
+         SIMPLIFIED. That anchors this list to a judgement a person made
+         rather than inventing a new one, and it drops vocabulary pairs -
+         文->檔, 服->伺, 创->建, 量->數 - on its own.
+      4. Drop any candidate that occurs ANYWHERE in zh-CN. This is the 跟
+         lesson in the mirror: a character standing in 440 strings of
+         reviewed Simplified text is not a Traditional-only form, whatever
+         position it turned up in. It removed seventeen -
+         入即原合回套存新日更服比目符算行覆.
+      5. Read what survived. Four more were vocabulary pairs whose zh-HK
+         character is shared between the scripts, and step 4 could not see
+         them because this catalogue's zh-CN half happens never to use
+         them: 介 (界面/介面), 料 (数据库/資料庫), 核 (校验/核實) and 碟
+         (硬盘/硬碟). Removed by hand, for the reason 跟 was removed.
+
+    Four remain deliberately that a stricter reading might argue with -
+    於, 強, 採, 佈 - where a variant form does see some Simplified use.
+    Standard Simplified writes 于, 强, 采, 布, this catalogue writes those
+    everywhere, and the test proves it.
+
+    To re-derive after a translation lands: run steps 1-4 mechanically,
+    then read the diff. To verify against Unihan instead, fetch
+    Unihan_Variants.txt by hand, keep each candidate carrying a
+    kSimplifiedVariant line pointing elsewhere, paste the result here, and
+    throw the download away. That is an audit, not a dependency.
+    """
+
+    # TRADITIONAL FORMS THAT ACTUALLY OCCUR IN zh-HK, by the derivation
+    # above. Every one is absent from zh-CN, and the test below proves the
+    # list still describes zh-HK rather than quietly describing nothing.
+    TRADITIONAL = (
+        "並佈佔來倉個偵備僅價優內兩別則剛劃動務匯區參問啟單嘗國圍執場壞"
+        "夾實寫將專對導屬帶幣幾庫張強後徑從復態應採換損據擾敗數斷於時暫"
+        "會條業構標機檔檢欄歐歷沒淨測準滾為無狀獨獲現當疊發監確碼種稱積"
+        "範篩約終結絕絡統經維網線編總繼續聞聯聽與舊蓋處號裝裡複規觀訂計"
+        "記訪設許詢試該詳誌認語誤說請證譯護讀變貨買資賣蹤較載輪輯輸這連"
+        "進運過達遲遷選遺還郵錄錯鍵鏈鐘長閉開間閱閾關隨隱電靜響頁項順預"
+        "頻題額類顯餘驗體麼")
+
+    def catalogue(self, code="zh-CN"):
+        from macrowire import i18n
+        return i18n.flatten(i18n.load(code))
+
+    def test_it_carries_no_traditional_characters(self):
+        hits = {}
+        for key, value in self.catalogue().items():
+            bad = sorted({c for c in value if c in self.TRADITIONAL})
+            if bad:
+                hits[key] = ("".join(bad), value[:48])
+        self.assertEqual(hits, {},
+                         f"traditional characters survived in {len(hits)} "
+                         f"strings: {list(hits.items())[:4]}")
+
+    def test_the_blocklist_is_live(self):
+        """Guard on the guard, as SIMPLIFIED has. If these stopped
+        appearing in zh-HK the list would pass zh-CN by describing
+        nothing."""
+        hk = "".join(self.catalogue("zh-HK").values())
+        absent = sorted(c for c in self.TRADITIONAL if c not in hk)
+        floor(self, self.TRADITIONAL, "blocklisted characters", 150)
+        self.assertEqual(absent, [],
+                         f"these are on the blocklist but no longer in zh-HK, "
+                         f"so it has drifted: {''.join(absent)}")
+
+    def test_the_two_blocklists_describe_different_characters(self):
+        """A character cannot be both a simplified and a traditional form.
+        An overlap would mean one list was built from the other's corpus by
+        mistake, and each locale would be failing on its own text."""
+        both = sorted(set(self.TRADITIONAL) & set(HongKongLocaleTests.SIMPLIFIED))
+        self.assertEqual(both, [], f"on both blocklists: {''.join(both)}")
+
+    def test_it_is_complete_against_the_default(self):
+        from macrowire import i18n
+        en = i18n.renderable(i18n.load("en"))
+        cn = i18n.renderable(i18n.load("zh-CN"))
+        floor(self, en, "keys in en", 300)
+        self.assertEqual(sorted(set(en) - set(cn)), [])
+        self.assertEqual(sorted(set(cn) - set(en)), [])
+
+
 class HongKongLocaleTests(unittest.TestCase):
     """zh-HK is not a character conversion of zh-CN.
 
@@ -10039,3 +10140,378 @@ class CoverageDepthTests(TempDB):
             with self.subTest(source=name):
                 st = wire.source_status(self.conn, SOURCES[name])
                 self.assertEqual(st["coverage_state"], want)
+
+
+class InitCommandTests(unittest.TestCase):
+    """`macrowire init` - the first-run walkthrough that writes .env.
+
+    THE ONE THAT MATTERS MOST IS THE TTY GUARD. `fetch` is meant to run
+    from cron, and a command that blocks on a read nobody will answer does
+    not fail a scheduled job, it HANGS one - holding whatever it holds and
+    reporting nothing. So that test runs init as a real subprocess with an
+    open, never-written stdin pipe and bounds it with wait(timeout=...):
+    remove the guard and init blocks on readline() forever, wait() raises
+    TimeoutExpired, and the test FAILS in twenty seconds rather than
+    hanging the suite. Handing it /dev/null instead would have been the
+    useless version of this test - readline() returns "" immediately and
+    init exits non-zero whether the guard is there or not.
+    """
+
+    SCRIPT = ("me@example.org\n"
+              "https://github.com/me/macrowire\n"
+              "Jane Doe jane@example.org\n")
+
+    class Tty(io.StringIO):
+        """Scripted input that claims to be a terminal.
+
+        init reads streams it is handed rather than sys.stdin, so nothing
+        here patches global state. isatty() is the only thing a StringIO
+        gets wrong for this purpose - it answers False, which is exactly
+        what the not-a-TTY test wants and exactly what the others do not.
+        """
+
+        def isatty(self):
+            return True
+
+    def setUp(self):
+        self._dir = tempfile.TemporaryDirectory()
+        self.dir = Path(self._dir.name)
+        self.env = self.dir / ".env"
+        self.out = io.StringIO()
+        self.err = io.StringIO()
+        from macrowire import i18n
+        self.t = i18n.Translator("en")
+
+    def tearDown(self):
+        self._dir.cleanup()
+
+    def run_init(self, script, tty=True):
+        from macrowire import init_cmd
+        stream = (self.Tty if tty else io.StringIO)(script)
+        return init_cmd.run(self.t, stdin=stream, stdout=self.out,
+                            stderr=self.err, env_path=self.env)
+
+    # --- the load-bearing one ---------------------------------------------
+
+    # Real stdin, real process, but pointed at a .env that does not exist.
+    # Running `python -m macrowire init` in the repo would look like it
+    # tested this and would not: a developer machine HAS a .env, so the
+    # exists-check answers first and the TTY guard is never reached. The
+    # mutation proved it - deleting the guard still exited non-zero.
+    BLOCKS_IF_UNGUARDED = (
+        "import sys, tempfile, pathlib;"
+        "from macrowire import i18n, init_cmd;"
+        "d = pathlib.Path(tempfile.mkdtemp());"
+        "sys.exit(init_cmd.run(i18n.Translator('en'), env_path=d / '.env'))"
+    )
+
+    def test_a_scheduler_never_hangs_on_init(self):
+        """Not a TTY: exit, at once, non-zero. Bounded by wait(timeout)."""
+        import subprocess
+        proc = subprocess.Popen(
+            [sys.executable, "-c", self.BLOCKS_IF_UNGUARDED],
+            cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, text=True,
+            # A fresh interpreter would otherwise inherit the suite's own
+            # refusal flag and fail for an unrelated reason.
+            env={k: v for k, v in os.environ.items()
+                 if k != "MACROWIRE_REFUSE_DEFAULT_DB"})
+        try:
+            # stdin stays OPEN and EMPTY for the whole of this. That is the
+            # scheduler's shape: a pipe nobody writes to. Without the guard
+            # readline() never returns and this raises.
+            code = proc.wait(timeout=20)
+            err = proc.stderr.read()
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=10)
+            self.fail("init blocked on input with stdin not a terminal; a "
+                      "scheduled run would hang rather than fail")
+        finally:
+            for pipe in (proc.stdin, proc.stdout, proc.stderr):
+                if pipe is not None:
+                    pipe.close()
+            if proc.poll() is None:
+                proc.kill()
+        self.assertNotEqual(code, 0, "a non-interactive init must not succeed")
+        self.assertIn(".env.example", err,
+                      "the exit does not say what to do instead")
+
+    def test_the_not_a_tty_exit_writes_nothing_and_says_where_to_go(self):
+        code = self.run_init(self.SCRIPT, tty=False)
+        self.assertEqual(code, 1)
+        self.assertFalse(self.env.exists(),
+                         "init wrote a file from a stream it should have refused")
+        self.assertIn(".env.example", self.err.getvalue(),
+                      "the exit does not say what to do instead")
+
+    def test_the_tty_check_comes_before_every_other_check(self):
+        """Ordering, not just presence. An exists-check that answered first
+        would hide a missing guard on any machine that has a .env - which
+        is every developer machine, and is how the first version of the
+        test above passed with the guard deleted."""
+        code = read_code(ROOT / "macrowire/init_cmd.py")
+        body = code[code.index("def run("):]
+        self.assertLess(body.index("_isatty"), body.index("path.exists()"),
+                        "the exists-check can answer before the TTY guard")
+
+    # --- it never overwrites ----------------------------------------------
+
+    def test_an_existing_env_is_refused_and_left_exactly_as_it_was(self):
+        original = "MACROWIRE_CONTACT='someone@else.org'\n# hand-written\n"
+        self.env.write_text(original)
+        # Coarse timestamps exist. Move it back so an unchanged mtime is a
+        # statement rather than a coincidence of the clock's resolution.
+        os.utime(self.env, (1_600_000_000, 1_600_000_000))
+        before = self.env.stat().st_mtime
+
+        code = self.run_init(self.SCRIPT)
+
+        self.assertEqual(code, 1, "init overwrote or accepted an existing .env")
+        self.assertEqual(self.env.read_text(), original,
+                         "the existing .env was modified")
+        self.assertEqual(self.env.stat().st_mtime, before,
+                         "the existing .env was rewritten with the same bytes")
+        message = self.err.getvalue()
+        self.assertIn("MACROWIRE_CONTACT", message,
+                      "the refusal does not say what the file already sets")
+        self.assertIn(str(self.env), message)
+
+    def test_there_is_no_way_to_ask_it_to_overwrite(self):
+        """No --force, no merge mode. A flag that permits an overwrite is a
+        flag somebody passes by accident."""
+        import inspect
+        from macrowire import init_cmd
+        main = read_code(ROOT / "macrowire/__main__.py")
+        block = main[main.index('subparsers.add_parser("init"'):]
+        block = block[:block.index("subparsers.add_parser", 10)]
+        self.assertNotIn("add_argument", block,
+                         "init grew an option; it is meant to take none")
+        # The prose in init_cmd SAYS "--force" to explain why there isn't
+        # one, so this asks the signature rather than the text.
+        taken = set(inspect.signature(init_cmd.run).parameters)
+        self.assertEqual(taken & {"force", "overwrite", "merge"}, set(),
+                         "init.run() grew a way to overwrite")
+
+    # --- the round trip ----------------------------------------------------
+
+    # Shaped like the real sources.yaml: the User-Agent is composed from
+    # both variables in `defaults:`, and sec_contact sits in the source's
+    # own `config:` because that is the only place load_sources reads it.
+    SOURCES_YAML = """
+defaults:
+  user_agent: "macrowire (${MACROWIRE_PROJECT_URL}; ${MACROWIRE_CONTACT})"
+sources:
+  - name: probe
+    kind: rss
+    parser: sec_edgar
+    url: https://example.org/feed
+    config:
+      jurisdiction: US
+      sec_contact: "${SEC_CONTACT}"
+"""
+
+    @contextlib.contextmanager
+    def loader_reading(self, directory):
+        """config.load_sources(), pointed at a directory's .env.
+
+        The three variables are removed for the duration: python-dotenv
+        does not override what is already in the environment, so a machine
+        that has them set would read its own values and the round trip
+        would pass without the written file being touched at all.
+        """
+        from macrowire import config
+        saved = {k: os.environ.pop(k, None) for k in
+                 ("MACROWIRE_CONTACT", "MACROWIRE_PROJECT_URL", "SEC_CONTACT")}
+        try:
+            with unittest.mock.patch.object(config, "REPO_ROOT", directory):
+                yield config
+        finally:
+            for key, value in saved.items():
+                os.environ.pop(key, None)
+                if value is not None:
+                    os.environ[key] = value
+
+    def test_a_scripted_run_writes_a_file_the_real_loader_reads(self):
+        code = self.run_init(self.SCRIPT)
+        self.assertEqual(code, 0, self.err.getvalue())
+        self.assertTrue(self.env.exists())
+
+        yaml_path = self.dir / "sources.yaml"
+        yaml_path.write_text(self.SOURCES_YAML)
+        with self.loader_reading(self.dir) as config:
+            sources = config.load_sources(yaml_path)
+        # Through _expand_env and load_dotenv, not through a string compare:
+        # the claim is that the LOADER reads what init wrote.
+        self.assertEqual(len(sources), 1)
+        agent = sources[0].user_agent
+        self.assertIn("me@example.org", agent)
+        self.assertIn("https://github.com/me/macrowire", agent)
+        self.assertEqual(sources[0].config["sec_contact"],
+                         "Jane Doe jane@example.org")
+
+    def test_anything_the_prompt_accepts_reads_back_unchanged(self):
+        """The writer's contract, stated over the values it will take.
+
+        Unquoted, python-dotenv reads ` #` as the start of a comment, so
+        the file is single-quoted. These values are unusual rather than
+        typical - the point is that the prompt accepts them, so the writer
+        has to carry them. Drop the quotes and the first comes back
+        truncated at the hash. (`${...}` survives no quoting at all and is
+        refused at the prompt instead - see _UNWRITABLE.)
+        """
+        from dotenv import dotenv_values
+        from macrowire import init_cmd
+        cases = (
+            {"MACROWIRE_CONTACT": "desk #2 <me@example.org>",
+             "MACROWIRE_PROJECT_URL": "https://example.org/mw",
+             "SEC_CONTACT": "Jane Doe jane@example.org"},
+            {"MACROWIRE_CONTACT": "me+mw@example.org",
+             "MACROWIRE_PROJECT_URL": "https://example.org/~me/mw?a=1#frag",
+             "SEC_CONTACT": "Jane Doe jane@example.org"},
+        )
+        for values in floor(self, cases, "round-trip cases", 2):
+            with self.subTest(url=values["MACROWIRE_PROJECT_URL"]):
+                # Everything here is something init would have accepted.
+                self.assertIsNone(
+                    init_cmd._validate_contact(values["MACROWIRE_CONTACT"]))
+                self.assertIsNone(init_cmd._validate_project_url(
+                    values["MACROWIRE_PROJECT_URL"]))
+                self.assertIsNone(
+                    init_cmd._validate_sec_contact(values["SEC_CONTACT"]))
+                target = Path(tempfile.mkdtemp()) / ".env"
+                init_cmd._write(target, init_cmd._render(values))
+                self.assertEqual(dict(dotenv_values(target)), values,
+                                 "the file does not read back as it was written")
+
+    def test_a_written_file_loads_through_the_real_reader(self):
+        code = self.run_init("me+mw@example.org\n"
+                             "https://example.org/~me/mw?a=1#frag\n"
+                             "Jane Doe jane@example.org\n")
+        self.assertEqual(code, 0, self.err.getvalue())
+        yaml_path = self.dir / "sources.yaml"
+        yaml_path.write_text(self.SOURCES_YAML)
+        with self.loader_reading(self.dir) as config:
+            sources = config.load_sources(yaml_path)
+        self.assertIn("https://example.org/~me/mw?a=1#frag",
+                      sources[0].user_agent)
+
+    def test_the_written_file_is_not_world_readable(self):
+        self.assertEqual(self.run_init(self.SCRIPT), 0)
+        self.assertEqual(self.env.stat().st_mode & 0o077, 0)
+
+    # --- rejection and giving up -------------------------------------------
+
+    def test_a_bad_sec_contact_is_re_asked_and_a_third_failure_exits(self):
+        from macrowire import init_cmd
+        script = (self.SCRIPT.rsplit("Jane Doe", 1)[0]
+                  + "bare@example.org\nalso-bare@example.org\nstill-bare\n")
+        code = self.run_init(script)
+
+        self.assertNotEqual(code, 0, "init accepted a bare address")
+        self.assertEqual(self.out.getvalue().count("SEC_CONTACT: "),
+                         init_cmd.MAX_ATTEMPTS,
+                         "the field was not re-asked the stated number of times")
+        said_why = self.out.getvalue().count(
+            self.t("cli.init.bad_sec_contact"))
+        self.assertEqual(said_why, init_cmd.MAX_ATTEMPTS,
+                         "a rejection did not say why")
+        self.assertIn("SEC_CONTACT", self.err.getvalue())
+        self.assertIn(".env.example", self.err.getvalue(),
+                      "giving up did not leave the manual instructions")
+        self.assertFalse(self.env.exists(),
+                         "a run that gave up still wrote a file")
+
+    def test_a_rejected_answer_is_re_asked_rather_than_fatal(self):
+        code = self.run_init("no-at-sign\nme@example.org\n"
+                             "https://github.com/me/macrowire\n"
+                             "Jane Doe jane@example.org\n")
+        self.assertEqual(code, 0, self.err.getvalue())
+        with self.loader_reading(self.dir):
+            from dotenv import dotenv_values
+            self.assertEqual(dotenv_values(self.env)["MACROWIRE_CONTACT"],
+                             "me@example.org")
+
+    def test_end_of_input_cancels_without_writing(self):
+        code = self.run_init("")
+        self.assertEqual(code, 1)
+        self.assertFalse(self.env.exists())
+
+    def test_a_value_that_cannot_be_written_is_refused_at_the_prompt(self):
+        """Neither a single quote nor `${` survives a .env round trip in
+        any quoting style, so both are refused rather than mangled."""
+        from dotenv import dotenv_values
+        from macrowire import init_cmd
+        for bad in floor(self, init_cmd._UNWRITABLE, "unwritable tokens", 2):
+            with self.subTest(token=bad):
+                self.setUp()
+                code = self.run_init(f"a{bad}b@example.org\nme@example.org\n"
+                                     "https://github.com/me/macrowire\n"
+                                     "Jane Doe jane@example.org\n")
+                self.assertEqual(code, 0, self.err.getvalue())
+                self.assertEqual(dotenv_values(self.env)["MACROWIRE_CONTACT"],
+                                 "me@example.org")
+                self.assertIn(bad, self.out.getvalue(),
+                              "the rejection does not name what was wrong")
+
+    # --- the guard on the asymmetry ----------------------------------------
+
+    def test_init_never_accepts_what_the_loader_rejects(self):
+        """init is deliberately STRICTER than config.py, which is safe: it
+        can then never write a file the loader will refuse. The reverse
+        would be the bug. This runs both over the same values and fails if
+        config.py is ever tightened past init's predicates.
+        """
+        from macrowire import init_cmd
+        yaml_path = self.dir / "sources.yaml"
+        yaml_path.write_text(self.SOURCES_YAML)
+        cases = (
+            ("me@example.org", "https://e.org/mw", "Jane Doe jane@e.org"),
+            ("a@b", "http://h/", "N n@h"),
+            ("first.last+tag@sub.example.co.uk",
+             "https://192.0.2.1:8443/path", "Ada Lovelace ada@e.org"),
+        )
+        for contact, url, sec in floor(self, cases, "asymmetry cases", 3):
+            with self.subTest(contact=contact):
+                self.assertIsNone(init_cmd._validate_contact(contact))
+                self.assertIsNone(init_cmd._validate_project_url(url))
+                self.assertIsNone(init_cmd._validate_sec_contact(sec))
+                target = Path(tempfile.mkdtemp()) / ".env"
+                init_cmd._write(target, init_cmd._render({
+                    "MACROWIRE_CONTACT": contact,
+                    "MACROWIRE_PROJECT_URL": url,
+                    "SEC_CONTACT": sec}))
+                yml = target.parent / "sources.yaml"
+                yml.write_text(self.SOURCES_YAML)
+                with self.loader_reading(target.parent) as config:
+                    # The assertion is that this does not raise.
+                    config.load_sources(yml)
+
+    def test_every_key_init_names_exists_in_english(self):
+        """The keys in FIELDS and in the validators are constants, not
+        `t("...")` calls, so the suite's literal-key scanner cannot see
+        them. This is the scan that covers them."""
+        import re
+        from macrowire import i18n, init_cmd
+        en = i18n.renderable(i18n.load("en"))
+        code = read_code(ROOT / "macrowire/init_cmd.py")
+        keys = set(re.findall(r'"(cli\.init\.[a-z_.]+)"', code))
+        keys |= {key for _, key, _, _ in init_cmd.FIELDS}
+        keys.add("cli.help.init")
+        missing = sorted(k for k in floor(self, keys, "init strings", 15)
+                         if k not in en)
+        self.assertEqual(missing, [], f"init names keys nothing defines: {missing}")
+
+    def test_the_missing_variable_errors_point_at_init(self):
+        """The error is where a new install meets this problem, so it is
+        where the remedy has to be named."""
+        from macrowire.config import ENV_HELP
+        for var in floor(self, sorted(ENV_HELP), "documented variables", 3):
+            with self.subTest(var=var):
+                self.assertIn("python -m macrowire init", ENV_HELP[var])
+
+    def test_init_makes_no_network_call(self):
+        code = read_code(ROOT / "macrowire/init_cmd.py")
+        for token in ("httpx", "urlopen", "requests", "socket", "urlretrieve"):
+            with self.subTest(token=token):
+                self.assertNotIn(token, code)

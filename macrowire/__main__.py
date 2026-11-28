@@ -1,5 +1,6 @@
 """CLI.
 
+    python -m macrowire init     write .env, once, interactively
     python -m macrowire fetch    one poll cycle
     python -m macrowire status   per-source health, as information
 """
@@ -14,7 +15,7 @@ import time
 from pathlib import Path
 
 from . import (backfill, backup as backup_mod, db, export as export_mod, i18n,
-               migrations, watchlist as wl, wire)
+               init_cmd, migrations, watchlist as wl, wire)
 from .config import (load_backup_settings, load_export_settings, load_locale,
                      load_sources, load_web_settings)
 from . import errors as errors_mod
@@ -348,6 +349,18 @@ def cmd_restore(args) -> int:
     if result["displaced"]:
         print("  " + t("cli.restore.displaced", name=result["displaced"].name))
     return 0
+
+
+def cmd_init(args) -> int:
+    """The first-run walkthrough. All of it is in init_cmd.
+
+    `_wrapped` is passed in rather than imported there: `python -m
+    macrowire` runs this file as `__main__`, so a module importing
+    `macrowire.__main__` back would execute it a second time under a
+    second name.
+    """
+    return init_cmd.run(t, say=lambda text, indent="  ":
+                        _wrapped(text, indent=indent))
 
 
 def cmd_migrate(args) -> int:
@@ -867,6 +880,11 @@ def main(argv=None) -> int:
     parser.add_argument("--debug", action="store_true",
                         help=t("cli.help.debug"))
     subparsers = parser.add_subparsers(dest="command", required=True)
+
+    # First, because it is the first command a new install runs and
+    # --help lists subparsers in declaration order.
+    ini = subparsers.add_parser("init", help=t("cli.help.init"))
+    ini.set_defaults(func=cmd_init)
 
     fetch = subparsers.add_parser("fetch", help=t("cli.help.fetch"))
     fetch.add_argument("--source", action="append", help=t("cli.help.fetch_source"))

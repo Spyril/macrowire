@@ -218,6 +218,31 @@
     "unknown": "時間不詳"
   },
   "cli": {
+    "init": {
+      "heading": "這會寫出 {path}。首次抓取前必須設定三個值。",
+      "why_contact": "這一項會寫進對外請求的 User-Agent。這裡的每個來源都是公開的政府或交易所伺服器，須表明自己的身份。",
+      "why_project_url": "這一項說明是甚麼軟件在請求，上一項說明是誰在運行。請填你自己的 fork 或安裝網址，不要填本專案的。",
+      "why_sec_contact": "美國證交會要求採用 '姓名 電郵' 的形式——姓名、一個空格、再加電郵地址——並以 403 強制執行。",
+      "example": "例如 {example}",
+      "empty": "輸入為空。{name} 沒有預設值，缺少它設定就無法載入。",
+      "unwritable": "{token} 無法存入 .env：載入時不會原樣讀回。請改用不含它的值，或自行編輯該檔案。",
+      "bad_contact": "其中沒有 @。來源需要一個能聯絡到你的電郵地址。",
+      "bad_url": "這不是一個 URL：需要有協議和主機名稱。",
+      "bad_sec_contact": "證交會要求姓名、一個空格、再加電郵地址。只填電郵會被以 403 拒絕。",
+      "give_up": "{name} 已嘗試 {attempts} 次，init 就此停止，不再重複詢問。",
+      "give_up_hint": "請將 .env.example 複製為 .env，自行填寫 {name}。",
+      "cancelled": "已取消，未寫入任何內容。",
+      "not_a_tty": "init 是互動式指令，而標準輸入不是終端機。",
+      "not_a_tty_hint": "請將 .env.example 複製為 {path} 後自行編輯。",
+      "exists": "{path} 已存在。",
+      "exists_sets": "其中設定了：{names}",
+      "exists_sets_nothing": "其中沒有設定任何變數。",
+      "exists_refuse": "init 不會修改已存在的設定檔。",
+      "exists_hint": "如需改動，請直接編輯 {path}。",
+      "written": "已寫入 {path}",
+      "written_sets": "其中設定了 {names}。",
+      "next": "下一步：{command}"
+    },
     "fetch": {
       "ok": "成功",
       "no_change": "已檢查，無新內容",
@@ -384,6 +409,7 @@
     },
     "help": {
       "description": "面向宏觀與市場公告的個人新聞線。",
+      "init": "引導式建立 .env",
       "fetch": "執行一輪抓取",
       "fetch_source": "僅限於指定來源",
       "backfill": "對 API 來源做一次性歷史回填",

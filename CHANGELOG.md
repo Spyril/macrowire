@@ -8,6 +8,18 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 Entries describe what changed for someone *using* the tool. The commit log
 is the record of how it was built; this is the record of what it does.
 
+## [Unreleased]
+
+### Added
+
+- **`python -m macrowire init`**, a walkthrough for the three required
+  environment variables. It asks for each in turn with one line saying why
+  it is needed, validates the answer, and writes `.env`. It refuses to
+  touch an existing `.env` — there is no `--force` and no merge mode — and
+  it exits rather than prompting when stdin is not a terminal, so it cannot
+  hang a scheduled run. It makes no network request. The missing-variable
+  errors now name it, so the first failure points at the remedy.
+
 ## [0.1.0] — 2026-09-05
 
 First public release. The project had been running privately for some weeks

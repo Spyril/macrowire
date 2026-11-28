@@ -217,6 +217,31 @@
     "unknown": "at an unknown time"
   },
   "cli": {
+    "init": {
+      "heading": "This writes {path}. Three values are required before the first fetch.",
+      "why_contact": "This goes into the outbound User-Agent. Every source here is a public government or exchange server; identify yourself to them.",
+      "why_project_url": "This says what software is calling, as the address above says who is operating it. Use your own fork or install URL, not this project's.",
+      "why_sec_contact": "The SEC requires the form 'Name email' - a name, a space, then an address - and enforces it with a 403.",
+      "example": "e.g. {example}",
+      "empty": "That is empty. {name} has no default, and config load fails without it.",
+      "unwritable": "{token} cannot be stored in .env: the loader would not read it back unchanged. Use a value without it, or write the file by hand.",
+      "bad_contact": "That has no @ in it. A source needs an address that reaches you.",
+      "bad_url": "That is not a URL: it needs a scheme and a host.",
+      "bad_sec_contact": "The SEC needs a name, a space, then an address. A bare address is answered with a 403.",
+      "give_up": "{attempts} attempts at {name}, so init is stopping rather than asking again.",
+      "give_up_hint": "Copy .env.example to .env and set {name} by hand.",
+      "cancelled": "Cancelled. Nothing was written.",
+      "not_a_tty": "init is interactive and stdin is not a terminal.",
+      "not_a_tty_hint": "Copy .env.example to {path} and edit it instead.",
+      "exists": "{path} already exists.",
+      "exists_sets": "It sets: {names}",
+      "exists_sets_nothing": "It sets no variables.",
+      "exists_refuse": "init does not modify an existing configuration file.",
+      "exists_hint": "Edit {path} directly to change a value.",
+      "written": "Wrote {path}",
+      "written_sets": "It sets {names}.",
+      "next": "Next: {command}"
+    },
     "fetch": {
       "ok": "ok",
       "no_change": "polled, nothing new",
@@ -383,6 +408,7 @@
     },
     "help": {
       "description": "A personal wire for macro and market announcements.",
+      "init": "walk through creating .env",
       "fetch": "run one poll cycle",
       "fetch_source": "limit to named source(s)",
       "backfill": "one-off historical seed for an API source",

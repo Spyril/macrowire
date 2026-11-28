@@ -92,6 +92,7 @@ ENV_HELP = {
         "  public government or exchange server and they expect to know who is\n"
         "  calling; some block requests that do not say.\n"
         "    MACROWIRE_CONTACT=you@example.com"
+        "\n  Run python -m macrowire init to be walked through it."
     ),
     "MACROWIRE_PROJECT_URL": (
         "The URL of YOUR fork or install, for the outbound User-Agent. A source\n"
@@ -102,12 +103,14 @@ ENV_HELP = {
         "  repository, so every request anyone made pointed a source at the\n"
         "  wrong person.\n"
         "    MACROWIRE_PROJECT_URL=https://github.com/you/macrowire"
+        "\n  Run python -m macrowire init to be walked through it."
     ),
     "SEC_CONTACT": (
         "The SEC requires a User-Agent of the form 'Name email' and ENFORCES it -\n"
         "  anything else is answered with HTTP 403. Note the space: a bare email\n"
         "  is not enough.\n"
         "    SEC_CONTACT=Jane Doe jane@example.com"
+        "\n  Run python -m macrowire init to be walked through it."
     ),
 }
 
